@@ -96,4 +96,13 @@ W.prints = {}; FT.Start("Short"); W.clock = W.clock + 10; FT.Stop()
 check(not db.spots["Short"] and W.prints[#W.prints]:find("not saved", 1, true), "short session says it was not saved")
 W.prints = {}; SlashCmdList.KENNYGOLDPERSPOT("resetpos")
 check(W.prints[1] and W.prints[1]:find("default spot", 1, true), "/goldspot resetpos confirms")
+-- Typical and time-weighted estimates are distinct from peak rates; short and malformed sessions are excluded.
+local analytics = FT.SpotBoard({ Test = { sessions = {
+  { dur = 600, copper = 600, coin = 100 }, { dur = 1800, copper = 900, coin = 200 },
+  { dur = 600, copper = 6000, coin = 300 }, { dur = 60, copper = 999999 },
+  { dur = "bad", copper = 500 },
+} } })[1]
+check(analytics and analytics.n == 3 and analytics.seconds == 3000, "only valid 5-minute sessions")
+check(analytics.gph == 36000 and analytics.median == 3600 and analytics.weighted == 9000, "peak, median and time-weighted estimates differ")
+check(analytics.coin == 600, "actual looted coin separate from estimated item value")
 W.done("GoldPerSpot")
