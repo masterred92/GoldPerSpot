@@ -187,15 +187,22 @@ end
 function FT.SpotBoard(spots)
   local board = {}
   for name, sp in pairs(spots) do
-    local best, n = nil, 0
+    local rates, seconds, copper, coin = {}, 0, 0, 0
     for _, h in ipairs(sp.sessions) do
-      if h.dur >= MIN_BEST_SECONDS then
-        n = n + 1
-        local r = h.copper * 3600 / h.dur
-        if not best or r > best then best = r end
+      if type(h) == "table" and type(h.dur) == "number" and h.dur >= MIN_BEST_SECONDS and h.dur < math.huge
+        and type(h.copper) == "number" and h.copper >= 0 and h.copper < math.huge then
+        rates[#rates + 1] = h.copper * 3600 / h.dur
+        seconds, copper = seconds + h.dur, copper + h.copper
+        if type(h.coin) == "number" and h.coin >= 0 and h.coin < math.huge then coin = coin + h.coin end
       end
     end
-    if best then board[#board + 1] = { spot = name, gph = best, n = n } end
+    if #rates > 0 then
+      table.sort(rates)
+      local n = #rates
+      local median = n % 2 == 1 and rates[(n + 1) / 2] or (rates[n / 2] + rates[n / 2 + 1]) / 2
+      board[#board + 1] = { spot = name, gph = rates[n], n = n, median = median,
+        weighted = copper * 3600 / seconds, seconds = seconds, coin = coin }
+    end
   end
   table.sort(board, function(a, b) if a.gph ~= b.gph then return a.gph > b.gph end return a.spot < b.spot end)
   return board
@@ -373,7 +380,11 @@ SlashCmdList.KENNYGOLDPERSPOT = function(msg)
     for i = 1, math.min(10, #board) do
       local e = board[i]
       Core.Print(("%d. %s  %s/hr  (%d %s)"):format(i, e.spot, C.Money(e.gph), e.n, L["sessions"]))
+      Core.Print(("  Median %s/hr | time-weighted %s/hr | %d min observed | coin looted %s%s"):format(
+        C.Money(e.median), C.Money(e.weighted), math.floor(e.seconds / 60), C.Money(e.coin),
+        e.n < 3 and " | small sample" or ""))
     end
+    Core.Print("Rates are estimates at the saved session valuation; coin is directly looted money.")
   elseif cmd == "debug" then Core.PrintDebug()
   elseif cmd == "lock" then settings.locked = not settings.locked; Core.Print(settings.locked and "frame locked." or "frame unlocked.")
   elseif cmd == "resetpos" then db.point = nil; FT.Place(); Core.Print("frame moved back to its default spot.")
