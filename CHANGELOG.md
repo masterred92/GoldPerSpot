@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+- /goldspot spots now includes median and duration-weighted estimated gold/hour, observed time, sample-size warnings and separately reported looted coin.
+- Keeps existing best-rate ranking and saved history; ignores short or invalid sessions in the new aggregates.
+
 ## 0.3.4
 - Stopping a session during combat now counts the loot from that last fight (before, it was dropped).
 - Stopping a session shorter than 1 minute says it wasn't saved, instead of leaving you to wonder why it's missing from `/goldspot history`.
