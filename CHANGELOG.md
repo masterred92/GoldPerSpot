@@ -1,6 +1,8 @@
 # Changelog
 
 ## 0.4.0
+- `/goldspot expense <copper>` records a manual session expense; `/goldspot net` compares time-weighted net estimates within one valuation mode. Older unclassified sessions remain saved and are excluded from net comparisons.
+- Historical net recommendation requires at least three comparable sessions; estimates are not realised sale proceeds.
 - /goldspot spots now includes median and duration-weighted estimated gold/hour, observed time, sample-size warnings and separately reported looted coin.
 - Keeps existing best-rate ranking and saved history; ignores short or invalid sessions in the new aggregates.
 
