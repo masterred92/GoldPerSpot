@@ -405,6 +405,9 @@ SlashCmdList.KENNYGOLDPERSPOT = function(msg)
       Core.Print(("%d. %s: %s%s/hr (%d sessions%s)"):format(i, e.spot, e.gph < 0 and "-" or "", C.Money(math.abs(e.gph)), e.n, e.n < 3 and ", small sample" or ""))
     end
     if #board == 0 then Core.Print("No comparable sessions yet; old unclassified history is retained.") end
+    for _, e in ipairs(board) do
+      if e.n >= 3 and e.gph > 0 then Core.Print("Best supported historical net estimate: " .. e.spot .. " (not a forecast)"); break end
+    end
   elseif cmd == "spots" then
     local board = FT.SpotBoard(db.spots)
     if #board == 0 then Core.Print(L["no spot has a session of 5 minutes or more yet."]) return end
