@@ -102,7 +102,7 @@ end
 function FT.Start(name)
   if s and s.running then Core.Print("a session is already running.") return end
   s = { running = true, paused = false, elapsed = 0, last = C.Clock(), money = 0, items = {},
-        spot = (name and name ~= "") and name or (C.GetZone() or "Unknown"), started = C.Now() }
+        spot = (name and name ~= "") and name or (C.GetZone() or "Unknown"), started = C.Now(), expenses = 0 }
   snapshot = C.GetBagCounts()
   lastMoney = C.GetMoney() or 0
   Core.Print("session started at " .. s.spot .. ".")
@@ -135,7 +135,7 @@ function FT.Stop()
     local items = {}
     for id, n in pairs(s.items) do items[id] = n end
     table.insert(sp.sessions, { start = s.started, dur = math.floor(s.elapsed), copper = math.floor(total),
-      coin = s.money, items = items })
+      coin = s.money, items = items, valuation = settings.valuation, expenses = s.expenses })
     while #sp.sessions > MAX_SESSIONS_PER_SPOT do table.remove(sp.sessions, 1) end
   end
   s.running = false
@@ -203,6 +203,24 @@ function FT.SpotBoard(spots)
       board[#board + 1] = { spot = name, gph = rates[n], n = n, median = median,
         weighted = copper * 3600 / seconds, seconds = seconds, coin = coin }
     end
+  end
+  table.sort(board, function(a, b) if a.gph ~= b.gph then return a.gph > b.gph end return a.spot < b.spot end)
+  return board
+end
+
+-- Net estimates only compare known valuation modes, with manually recorded expenses.
+function FT.NetBoard(spots, mode)
+  local board = {}
+  for name, sp in pairs(spots) do
+    local net, seconds, count = 0, 0, 0
+    for _, h in ipairs(sp.sessions) do
+      if h.valuation == mode and type(h.expenses) == "number" and h.expenses >= 0 and h.expenses < math.huge
+        and type(h.dur) == "number" and h.dur >= MIN_BEST_SECONDS and h.dur < math.huge
+        and type(h.copper) == "number" and h.copper >= 0 and h.copper < math.huge then
+        net, seconds, count = net + h.copper - h.expenses, seconds + h.dur, count + 1
+      end
+    end
+    if count > 0 then board[#board + 1] = { spot = name, net = net, seconds = seconds, n = count, gph = net * 3600 / seconds } end
   end
   table.sort(board, function(a, b) if a.gph ~= b.gph then return a.gph > b.gph end return a.spot < b.spot end)
   return board
@@ -374,6 +392,22 @@ SlashCmdList.KENNYGOLDPERSPOT = function(msg)
     if Hub.ShowPanel(ADDON) then frame:Hide() else frame:Show() end
     FT.Refresh()
   elseif cmd == "hide" then settings.shown = false; frame:Hide()
+  elseif cmd == "expense" then
+    local amount = tonumber(rest)
+    if not (s and s.running) then Core.Print("start a session first.")
+    elseif not amount or amount <= 0 or amount > 1000000000 or amount ~= math.floor(amount) then Core.Print("usage: /goldspot expense <positive copper>")
+    else s.expenses = s.expenses + amount; Core.Print("recorded expense: " .. C.Money(amount)) end
+  elseif cmd == "net" then
+    local board = FT.NetBoard(db.spots, settings.valuation)
+    Core.Print("Estimated net/hour, " .. settings.valuation .. " valuation, manually recorded expenses only.")
+    for i = 1, math.min(10, #board) do
+      local e = board[i]
+      Core.Print(("%d. %s: %s%s/hr (%d sessions%s)"):format(i, e.spot, e.gph < 0 and "-" or "", C.Money(math.abs(e.gph)), e.n, e.n < 3 and ", small sample" or ""))
+    end
+    if #board == 0 then Core.Print("No comparable sessions yet; old unclassified history is retained.") end
+    for _, e in ipairs(board) do
+      if e.n >= 3 and e.gph > 0 then Core.Print("Best supported historical net estimate: " .. e.spot .. " (not a forecast)"); break end
+    end
   elseif cmd == "spots" then
     local board = FT.SpotBoard(db.spots)
     if #board == 0 then Core.Print(L["no spot has a session of 5 minutes or more yet."]) return end
@@ -401,6 +435,6 @@ SlashCmdList.KENNYGOLDPERSPOT = function(msg)
   elseif cmd == "report" then Core.ShowReport(FT.StateLines())
   elseif cmd == "reset" and rest == "confirm" then db.spots = {}; Core.Print("history cleared.")
   else
-    Core.Print("/goldspot start [spot] | pause | resume | stop | show | hide | lock | resetpos | history | spots | value ah|vendor | debug | report | reset confirm")
+    Core.Print("/goldspot start [spot] | pause | resume | stop | show | hide | lock | resetpos | history | spots | net | expense <copper> | value ah|vendor | debug | report | reset confirm")
   end
 end
