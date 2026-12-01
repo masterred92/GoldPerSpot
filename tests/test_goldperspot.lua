@@ -105,4 +105,16 @@ local analytics = FT.SpotBoard({ Test = { sessions = {
 check(analytics and analytics.n == 3 and analytics.seconds == 3000, "only valid 5-minute sessions")
 check(analytics.gph == 36000 and analytics.median == 3600 and analytics.weighted == 9000, "peak, median and time-weighted estimates differ")
 check(analytics.coin == 600, "actual looted coin separate from estimated item value")
+FT.Start("Expense test")
+SlashCmdList.KENNYGOLDPERSPOT("expense 100")
+SlashCmdList.KENNYGOLDPERSPOT("expense -50")
+W.clock = W.clock + 600; FT.Stop()
+local expense = db.spots["Expense test"].sessions[1]
+check(expense.expenses == 100 and expense.valuation == "ah", "expenses and valuation stored, invalid amount rejected")
+local net = FT.NetBoard({ A = { sessions = {
+  { dur = 600, copper = 1000, expenses = 100, valuation = "ah" },
+  { dur = 600, copper = 99999, expenses = 0, valuation = "vendor" },
+  { dur = 600, copper = 99999 },
+} } }, "ah")
+check(net[1] and net[1].n == 1 and net[1].net == 900 and net[1].gph == 5400, "net excludes legacy and different valuation mode")
 W.done("GoldPerSpot")
