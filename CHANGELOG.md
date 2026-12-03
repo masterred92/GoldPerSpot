@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+- Recover interrupted sessions paused, exclude offline gains, and flag uncertain auction estimates in rankings.
+
+
 ## 0.4.0
 - `/goldspot expense <copper>` records a manual session expense; `/goldspot net` compares time-weighted net estimates within one valuation mode. Older unclassified sessions remain saved and are excluded from net comparisons.
 - Historical net recommendation requires at least three comparable sessions; estimates are not realised sale proceeds.
