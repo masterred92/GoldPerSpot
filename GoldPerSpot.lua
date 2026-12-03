@@ -21,16 +21,22 @@ local migrations = {}  -- schema 1 is the first release. No migration from FarmT
 -- ---------- pricing ----------
 -- AH prices come from our shared price service (PriceLog, else MatTooltip's own scans); GoldPerSpot never scans.
 function FT.AHPrice(itemID)
-  local best = Hub.GetPrice(itemID, ADDON)
-  return best and best.p, best and best.t
+  local best
+  if KennyPriceLog and type(KennyPriceLog.GetTrustedPrice) == "function" then
+    best = KennyPriceLog.GetTrustedPrice(itemID, "faction", STALE_SECONDS)
+  end
+  best = best or Hub.GetPrice(itemID, ADDON)
+  local p = best and C.SafeNumber(best.p)
+  if not (p and p > 0 and p < math.huge) then return nil end
+  return p, C.SafeNumber(best.t), C.Safe(best.market)
 end
 
 -- Value of one item and where it came from: "ah", "old" (AH price older than 3 days, or of unknown age) or "vendor".
 function FT.ItemValue(itemID, mode)
   if mode ~= "vendor" then
-    local ah, t = FT.AHPrice(itemID)
+    local ah, t, market = FT.AHPrice(itemID)
     if ah then
-      local old = not t or t == 0 or (C.Now() - t) > STALE_SECONDS
+      local old = market ~= "faction" or not (t and t > 0 and t <= C.Now() and C.Now() - t <= STALE_SECONDS)
       return math.floor(ah * (1 - AH_CUT)), old and "old" or "ah"
     end
   end
@@ -47,7 +53,9 @@ function FT.Totals(sess, mode)
   end
   table.sort(list, function(a, b) if a.v ~= b.v then return a.v > b.v end return a.id < b.id end)
   local flagged = 0
+  list.untrusted = false
   for _, e in ipairs(list) do if e.src ~= "ah" then flagged = flagged + 1 end end
+  for _, e in ipairs(list) do if e.src == "old" then list.untrusted = true end end
   list.flagged = flagged
   local total = itemValue + sess.money
   local gph = sess.elapsed > 0 and total * 3600 / sess.elapsed or 0
@@ -59,7 +67,7 @@ function FT.Verdict(spot, gph, spots)
   local bestHere, bestAll, bestAllSpot
   for name, sp in pairs(spots) do
     for _, h in ipairs(sp.sessions) do
-      if h.dur >= MIN_BEST_SECONDS then
+      if not h.untrusted and h.dur >= MIN_BEST_SECONDS then
         local r = h.copper * 3600 / h.dur
         if name == spot and (not bestHere or r > bestHere) then bestHere = r end
         if not bestAll or r > bestAll or (r == bestAll and name < bestAllSpot) then bestAll, bestAllSpot = r, name end
@@ -103,6 +111,7 @@ function FT.Start(name)
   if s and s.running then Core.Print("a session is already running.") return end
   s = { running = true, paused = false, elapsed = 0, last = C.Clock(), money = 0, items = {},
         spot = (name and name ~= "") and name or (C.GetZone() or "Unknown"), started = C.Now(), expenses = 0 }
+  KennyGoldPerSpotSession = s
   snapshot = C.GetBagCounts()
   lastMoney = C.GetMoney() or 0
   Core.Print("session started at " .. s.spot .. ".")
@@ -117,7 +126,7 @@ function FT.Pause(want)
   tick()
   s.paused = want
   s.last = C.Clock()
-  if not s.paused then snapshot = C.GetBagCounts() end -- ignore anything gained while paused
+  if not s.paused then snapshot = C.GetBagCounts(); lastMoney = C.GetMoney() or 0 end -- ignore anything gained while paused
   Core.Print(s.paused and "paused." or "resumed.")
   FT.Refresh()
 end
@@ -127,17 +136,18 @@ function FT.Stop()
   tick()
   FT.ApplyBagDiff() -- also in combat: loot from the last fight would otherwise be lost (reading bags is allowed in combat)
   pendingBags = false
-  local total, gph = FT.Totals(s, settings.valuation)
-  local verdict = FT.Verdict(s.spot, gph, db.spots)
+  local total, gph, list = FT.Totals(s, settings.valuation)
+  local verdict = list.untrusted and "unconfirmed auction estimate" or FT.Verdict(s.spot, gph, db.spots)
   if s.elapsed >= 60 then
     local sp = db.spots[s.spot]
     if not sp then sp = { sessions = {} }; db.spots[s.spot] = sp end
     local items = {}
     for id, n in pairs(s.items) do items[id] = n end
     table.insert(sp.sessions, { start = s.started, dur = math.floor(s.elapsed), copper = math.floor(total),
-      coin = s.money, items = items, valuation = settings.valuation, expenses = s.expenses })
+      untrusted = list.untrusted or nil, coin = s.money, items = items, valuation = settings.valuation, expenses = s.expenses })
     while #sp.sessions > MAX_SESSIONS_PER_SPOT do table.remove(sp.sessions, 1) end
   end
+  KennyGoldPerSpotSession = nil
   s.running = false
   Core.Print(("%s: %s in %d min. %s%s"):format(s.spot, C.Money(total), math.floor(s.elapsed / 60), verdict,
     s.elapsed >= 60 and "" or " (under 1 minute, not saved)"))
@@ -169,7 +179,7 @@ function FT.Lines()
   if list.flagged > 0 and settings.valuation ~= "vendor" then
     lines[#lines + 1] = ("|cffffd100%d %s|r"):format(list.flagged, L["items valued at vendor price or an old AH price: (v) / (old)"])
   end
-  lines[#lines + 1] = "|cff99ccff" .. FT.Verdict(s.spot, gph, db.spots) .. "|r"
+  lines[#lines + 1] = "|cff99ccff" .. (list.untrusted and "Unconfirmed auction estimate" or FT.Verdict(s.spot, gph, db.spots)) .. "|r"
   return lines
 end
 
@@ -189,7 +199,7 @@ function FT.SpotBoard(spots)
   for name, sp in pairs(spots) do
     local rates, seconds, copper, coin = {}, 0, 0, 0
     for _, h in ipairs(sp.sessions) do
-      if type(h) == "table" and type(h.dur) == "number" and h.dur >= MIN_BEST_SECONDS and h.dur < math.huge
+      if type(h) == "table" and not h.untrusted and type(h.dur) == "number" and h.dur >= MIN_BEST_SECONDS and h.dur < math.huge
         and type(h.copper) == "number" and h.copper >= 0 and h.copper < math.huge then
         rates[#rates + 1] = h.copper * 3600 / h.dur
         seconds, copper = seconds + h.dur, copper + h.copper
@@ -214,7 +224,7 @@ function FT.NetBoard(spots, mode)
   for name, sp in pairs(spots) do
     local net, seconds, count = 0, 0, 0
     for _, h in ipairs(sp.sessions) do
-      if h.valuation == mode and type(h.expenses) == "number" and h.expenses >= 0 and h.expenses < math.huge
+      if not h.untrusted and h.valuation == mode and type(h.expenses) == "number" and h.expenses >= 0 and h.expenses < math.huge
         and type(h.dur) == "number" and h.dur >= MIN_BEST_SECONDS and h.dur < math.huge
         and type(h.copper) == "number" and h.copper >= 0 and h.copper < math.huge then
         net, seconds, count = net + h.copper - h.expenses, seconds + h.dur, count + 1
@@ -312,12 +322,15 @@ end
 local ev = CreateFrame("Frame")
 local suspendOpen = { MERCHANT_SHOW = true, MAIL_SHOW = true, BANKFRAME_OPENED = true, TRADE_SHOW = true, AUCTION_HOUSE_SHOW = true }
 local suspendClose = { MERCHANT_CLOSED = true, MAIL_CLOSED = true, BANKFRAME_CLOSED = true, TRADE_CLOSED = true, AUCTION_HOUSE_CLOSED = true }
-for _, e in ipairs({ "ADDON_LOADED", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "PLAYER_MONEY", "LOOT_OPENED", "LOOT_CLOSED",
+for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGOUT", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "PLAYER_MONEY", "LOOT_OPENED", "LOOT_CLOSED",
   "MERCHANT_SHOW", "MERCHANT_CLOSED", "MAIL_SHOW", "MAIL_CLOSED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
   "TRADE_SHOW", "TRADE_CLOSED", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" }) do ev:RegisterEvent(e) end
 
 local function onEvent(event, arg1)
-  if event == "BAG_UPDATE_DELAYED" then
+  if event == "PLAYER_LOGOUT" then
+    tick()
+    FT.ApplyBagDiff()
+  elseif event == "BAG_UPDATE_DELAYED" then
     if C.InCombat() then pendingBags = true else FT.ApplyBagDiff() end
   elseif event == "PLAYER_REGEN_ENABLED" then
     if pendingBags then pendingBags = false; FT.ApplyBagDiff() end
@@ -346,6 +359,14 @@ ev:SetScript("OnEvent", function(_, event, arg1)
     db.spots = db.spots or {}
     KennyGoldPerSpotDB = db
     settings = Core.Settings(db.settings, DEFAULTS)
+    local saved = KennyGoldPerSpotSession
+    if type(saved) == "table" and saved.running and type(saved.spot) == "string"
+      and type(saved.items) == "table" and type(saved.elapsed) == "number" and saved.elapsed >= 0
+      and type(saved.money) == "number" and type(saved.expenses) == "number" then
+      s = saved
+      s.paused, s.last = true, C.Clock()
+      Core.Print("restored paused session at " .. s.spot .. ". Use /goldspot resume or stop.")
+    end
     FT.BuildFrame()
     frame:SetShown(settings.shown and not Hub.HasHost()) -- inside DEB's window when DEB hosts panels
     FT.Refresh()

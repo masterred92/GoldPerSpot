@@ -4,7 +4,7 @@ local check = W.check
 -- Stand-in for the optional PriceLog addon (separate repo): just the two functions GoldPerSpot reads.
 local plPrices = {}
 KennyPriceLog = { GetLatest = function(id) return plPrices[id] end,
-  Record = function(id, _, p, _, n, _, t) plPrices[id] = { p = p, t = t, n = n } end }
+  Record = function(id, _, p, _, n, _, t) plPrices[id] = { p = p, t = t, n = n, market = "faction" } end }
 local ns = W.loadAddon(".", "GoldPerSpot")
 local FT, db = KennyGoldPerSpot, KennyGoldPerSpotDB
 KennyAddonsHub.RegisterPrices("PriceLog", KennyPriceLog.GetLatest) -- what PriceLog does when installed

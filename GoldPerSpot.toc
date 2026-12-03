@@ -2,8 +2,9 @@
 ## Title: GoldPerSpot
 ## Notes: Gold/hour for farming sessions from looted mats and coin, valued at your own AH scan prices (or vendor).
 ## Author: Kenny
-## Version: 0.4.0
+## Version: 0.4.1
 ## SavedVariables: KennyGoldPerSpotDB
+## SavedVariablesPerCharacter: KennyGoldPerSpotSession
 ## OptionalDeps: PriceLog, MatTooltip, LibDataBroker-1.1
 ## X-License: MIT
 ## X-Website: https://github.com/masterred92/GoldPerSpot
