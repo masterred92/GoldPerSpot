@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.2
+- KennyShared 2.0.1: settings load safely after going back to an older version of the addon; saved data from a newer version no longer causes a Lua error on login.
+
 ## 0.4.1
 - Recover interrupted sessions paused, exclude offline gains, and flag uncertain auction estimates in rankings.
 

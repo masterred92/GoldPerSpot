@@ -1,6 +1,6 @@
 <p align="center"><img src="media/logo.png" alt="GoldPerSpot logo" width="200"></p>
 
-# GoldPerSpot (WoW: Forever) v0.4.1
+# GoldPerSpot (WoW: Forever) v0.4.2
 
 Use `/goldspot expense <copper>` to record an expense, and `/goldspot net` to compare like-for-like estimates. The recommendation requires three comparable sessions; this is not a sales ledger.
 
