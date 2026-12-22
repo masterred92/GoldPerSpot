@@ -4,6 +4,12 @@ local check = W.check
 -- Stand-in for the optional PriceLog addon (separate repo): just the two functions GoldPerSpot reads.
 local plPrices = {}
 KennyPriceLog = { GetLatest = function(id) return plPrices[id] end,
+  GetTrustedPrice = function(id, kind, maxAge)
+    local r = plPrices[id]
+    if not r or (kind and r.market ~= kind) then return nil end
+    if maxAge and r.t and W.now - r.t > maxAge then return nil end
+    return r
+  end,
   Record = function(id, _, p, _, n, _, t) plPrices[id] = { p = p, t = t, n = n, market = "faction" } end }
 local ns = W.loadAddon(".", "GoldPerSpot")
 local FT, db = KennyGoldPerSpot, KennyGoldPerSpotDB

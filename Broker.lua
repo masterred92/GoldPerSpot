@@ -6,9 +6,9 @@ local obj
 
 function FT.UpdateBroker()
   if not obj then return end
-  local total, gph, _, state = FT.Current()
+  local total, gph, _, state, elapsed = FT.Current()
   if not total then obj.text = "no session" return end
-  obj.text = C.Money(gph) .. "/hr" .. (state == "running" and "" or (" (" .. state .. ")"))
+  obj.text = C.Money(gph) .. "/hr" .. (FT.LowSample(elapsed) and " (low sample)" or "") .. (state == "running" and "" or (" (" .. state .. ")"))
 end
 
 function FT.InstallBroker()

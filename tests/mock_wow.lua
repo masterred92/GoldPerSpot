@@ -25,6 +25,9 @@ local function frameObj(name)
     if k == "SetText" then return function(_, v) t.text_ = v end end
     if k == "GetPoint" then return function() return "LEFT", nil, "LEFT", 30, 50 end end
     if k == "SetPoint" then return function(_, ...) t.points[#t.points + 1] = { ... } end end
+    if k == "ClearAllPoints" then return function() t.points = {} end end
+    if k == "StartMoving" then return function() t.moving = true end end
+    if k == "StopMovingOrSizing" then return function() t.moving = false end end
     if k == "CreateFontString" then return function() return frameObj() end end
     return function() end -- every other widget method is a no-op
   end

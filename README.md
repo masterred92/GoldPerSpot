@@ -1,6 +1,6 @@
 <p align="center"><img src="media/logo.png" alt="GoldPerSpot logo" width="200"></p>
 
-# GoldPerSpot (WoW: Forever) v0.4.2
+# GoldPerSpot (WoW: Forever) v0.4.3
 
 Use `/goldspot expense <copper>` to record an expense, and `/goldspot net` to compare like-for-like estimates. The recommendation requires three comparable sessions; this is not a sales ledger.
 
@@ -11,13 +11,13 @@ Use `/goldspot expense <copper>` to record an expense, and `/goldspot net` to co
 [Explore the MasterRed addon collection](https://github.com/masterred92)
 
 
-[![Tests](https://github.com/masterred92/GoldPerSpot/actions/workflows/tests.yml/badge.svg)](https://github.com/masterred92/GoldPerSpot/actions/workflows/tests.yml) [![WoW: Forever](https://img.shields.io/badge/WoW%3A%20Forever-Interface%2016001-c8a165)](https://github.com/masterred92/GoldPerSpot/blob/main/GoldPerSpot.toc) [![Release](https://img.shields.io/github/v/release/masterred92/GoldPerSpot?label=release)](https://github.com/masterred92/GoldPerSpot/releases) [![License: MIT](https://img.shields.io/github/license/masterred92/GoldPerSpot)](https://github.com/masterred92/GoldPerSpot/blob/main/LICENSE) [![CurseForge](https://img.shields.io/badge/CurseForge-GoldPerSpot-f16436)](https://www.curseforge.com/wow/addons/goldperspot) [![Wago](https://img.shields.io/badge/Wago-GoldPerSpot-c1272d)](https://addons.wago.io/addons/goldperspot)
+[![Tests](https://github.com/masterred92/GoldPerSpot/actions/workflows/tests.yml/badge.svg)](https://github.com/masterred92/GoldPerSpot/actions/workflows/tests.yml) [![WoW: Forever](https://img.shields.io/badge/WoW%3A%20Forever-Interface%2016001-c8a165)](https://github.com/masterred92/GoldPerSpot/blob/main/GoldPerSpot.toc) [![Release](https://img.shields.io/github/v/release/masterred92/GoldPerSpot?label=release)](https://github.com/masterred92/GoldPerSpot/releases) [![License: MIT](https://img.shields.io/github/license/masterred92/GoldPerSpot)](https://github.com/masterred92/GoldPerSpot/blob/main/LICENSE) [![CurseForge](https://img.shields.io/badge/CurseForge-GoldPerSpot-f16436)](https://www.curseforge.com/wow/addons/goldperspot)
 
 *Formerly "FarmTracker" in [wow-forever-addons](https://github.com/masterred92/wow-forever-addons). It was renamed because several addons on CurseForge already use "FarmTracker".*
 
 Tracks a farming session and shows, in a small movable frame:
 - spot name and session time
-- total value and **gold per hour**
+- total value and **gold per hour** (sessions under 5 minutes are marked `low sample` and are not ranked)
 - coin looted
 - the top 5 items by value (`(v)` = valued at vendor price)
 - a verdict such as `this spot: 3.2g/hr vs your best 4.5g/hr (Westfall boars)`. Under 75% of your best it adds "consider <best spot>"; beating it shows "NEW BEST".
@@ -26,7 +26,8 @@ How it counts:
 - **Items:** it compares your bags before and after, so skinning, herbs and loot all count in any language. Changes while a vendor, mailbox, bank, trade or AH window is open are ignored, so purchases and mail don't count. Bag changes during combat are counted when combat ends.
 - **Coin:** only money gained while a loot window is open (not quest rewards or sales).
 - **Value:** your newest AH scan price (PriceLog or MatTooltip) minus the 5% AH cut, or the vendor price if there's no scan. `/goldspot value vendor` forces vendor prices.
-- **History:** sessions of 1 minute or more are saved per spot (up to 50 each). Only sessions of 5 minutes or more count as a "best".
+- **History:** sessions of 1 minute or more are saved per spot (up to 50 each). Only sessions of 5 minutes or more count as a "best". A live session under 5 minutes still shows gold/hour, marked as a low sample.
+- **Prices:** with PriceLog installed, faction-market scan prices are read when they are available. If PriceLog is missing or a price cannot be read, GoldPerSpot uses the shared scan cache or vendor prices.
 
 Read-only: it never loots, clicks or moves for you.
 
@@ -39,7 +40,6 @@ Read-only: it never loots, clicks or moves for you.
 
 ## Download
 - **CurseForge:** https://www.curseforge.com/wow/addons/goldperspot. Author: [MasterRed92](https://www.curseforge.com/members/masterred/projects).
-- **Wago Addons:** https://addons.wago.io/addons/goldperspot.
 - **GitHub:** [Releases](https://github.com/masterred92/GoldPerSpot/releases) · [Issues](https://github.com/masterred92/GoldPerSpot/issues)
 - **Companion addons** (optional, they share AH scans): [NeutralFlip](https://github.com/masterred92/NeutralFlip) · [PriceLog](https://github.com/masterred92/PriceLog) · [MatTooltip](https://github.com/masterred92/MatTooltip) · [Dwarf Explorer's Bible](https://www.curseforge.com/wow/addons/dwarf-explorers-bible)
 
