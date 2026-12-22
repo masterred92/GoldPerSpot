@@ -20,10 +20,23 @@ local migrations = {}  -- schema 1 is the first release. No migration from FarmT
 
 -- ---------- pricing ----------
 -- AH prices come from our shared price service (PriceLog, else MatTooltip's own scans); GoldPerSpot never scans.
+-- PriceLog is optional: a missing or failing reader falls through to the hub, then to vendor prices.
+local function readPrice(fn, ...)
+  if type(fn) ~= "function" then return nil end
+  local ok, rec = pcall(fn, ...)
+  if ok and type(rec) == "table" then return rec end
+end
+
+local function usablePrice(rec)
+  local p = rec and C.SafeNumber(rec.p)
+  if p and p > 0 and p < math.huge then return rec end
+end
+
 function FT.AHPrice(itemID)
   local best
-  if KennyPriceLog and type(KennyPriceLog.GetTrustedPrice) == "function" then
-    best = KennyPriceLog.GetTrustedPrice(itemID, "faction", STALE_SECONDS)
+  if KennyPriceLog then
+    best = usablePrice(readPrice(KennyPriceLog.GetTrustedPrice, itemID, "faction", STALE_SECONDS))
+    if not best then best = usablePrice(readPrice(KennyPriceLog.GetLatest, itemID)) end
   end
   best = best or Hub.GetPrice(itemID, ADDON)
   local p = best and C.SafeNumber(best.p)
@@ -62,8 +75,16 @@ function FT.Totals(sess, mode)
   return total, gph, list
 end
 
+function FT.LowSample(elapsed)
+  return type(elapsed) == "number" and elapsed > 0 and elapsed < MIN_BEST_SECONDS
+end
+
 -- "this spot: Xg/hr vs your best Yg/hr (spot)"
-function FT.Verdict(spot, gph, spots)
+-- elapsed, when given, is the live session length: under 5 minutes the rate is marked and not ranked.
+function FT.Verdict(spot, gph, spots, elapsed)
+  if FT.LowSample(elapsed) then
+    return "low sample (" .. math.floor(elapsed) .. "s): ranking waits until 5 minutes"
+  end
   local bestHere, bestAll, bestAllSpot
   for name, sp in pairs(spots) do
     for _, h in ipairs(sp.sessions) do
@@ -137,7 +158,7 @@ function FT.Stop()
   FT.ApplyBagDiff() -- also in combat: loot from the last fight would otherwise be lost (reading bags is allowed in combat)
   pendingBags = false
   local total, gph, list = FT.Totals(s, settings.valuation)
-  local verdict = list.untrusted and "unconfirmed auction estimate" or FT.Verdict(s.spot, gph, db.spots)
+  local verdict = list.untrusted and "unconfirmed auction estimate" or FT.Verdict(s.spot, gph, db.spots, s.elapsed)
   if s.elapsed >= 60 then
     local sp = db.spots[s.spot]
     if not sp then sp = { sessions = {} }; db.spots[s.spot] = sp end
@@ -166,9 +187,11 @@ function FT.Lines()
   tick()
   local total, gph, list = FT.Totals(s, settings.valuation)
   local state = s.paused and " (paused)" or (s.running and "" or " (stopped)")
+  local rate = C.Money(gph) .. "/hr"
+  if FT.LowSample(s.elapsed) then rate = rate .. " (low sample)" end
   local lines = {
     ("%s%s  %s"):format(s.spot, state, fmtTime(s.elapsed)),
-    ("Total %s   %s/hr"):format(C.Money(total), C.Money(gph)),
+    ("Total %s   %s"):format(C.Money(total), rate),
     "Coin " .. C.Money(s.money),
   }
   for i = 1, math.min(5, #list) do
@@ -179,7 +202,7 @@ function FT.Lines()
   if list.flagged > 0 and settings.valuation ~= "vendor" then
     lines[#lines + 1] = ("|cffffd100%d %s|r"):format(list.flagged, L["items valued at vendor price or an old AH price: (v) / (old)"])
   end
-  lines[#lines + 1] = "|cff99ccff" .. (list.untrusted and "Unconfirmed auction estimate" or FT.Verdict(s.spot, gph, db.spots)) .. "|r"
+  lines[#lines + 1] = "|cff99ccff" .. (list.untrusted and "Unconfirmed auction estimate" or FT.Verdict(s.spot, gph, db.spots, s.elapsed)) .. "|r"
   return lines
 end
 
@@ -236,12 +259,12 @@ function FT.NetBoard(spots, mode)
   return board
 end
 
--- Current session for the LDB display: total, gold/hour, spot, state ("running", "paused", "stopped") or nil.
+-- Current session for the LDB display: total, gold/hour, spot, state ("running", "paused", "stopped"), elapsed or nil.
 function FT.Current()
   if not s then return nil end
   tick()
   local total, gph = FT.Totals(s, settings.valuation)
-  return total, gph, s.spot, s.paused and "paused" or (s.running and "running" or "stopped")
+  return total, gph, s.spot, s.paused and "paused" or (s.running and "running" or "stopped"), s.elapsed
 end
 
 local function button(parent, text, x, fn)
@@ -265,7 +288,11 @@ end
 -- (top-right) and action bars (bottom). Movable, clamped, saved per account; /goldspot resetpos.
 local DEFAULT_POINT = { "LEFT", 24, 40 }
 
+local pendingPlace = false
 function FT.Place()
+  if not frame then return end
+  if C.InCombat() then pendingPlace = true; return end
+  pendingPlace = false
   local p = db.point or DEFAULT_POINT
   frame:ClearAllPoints()
   frame:SetPoint(p[1], UIParent, p[1], p[2], p[3])
@@ -284,9 +311,13 @@ function FT.BuildFrame()
   frame:EnableMouse(true)
   frame:SetMovable(true)
   frame:RegisterForDrag("LeftButton")
-  frame:SetScript("OnDragStart", function(self) if not settings.locked then self:StartMoving() end end)
+  frame:SetScript("OnDragStart", function(self)
+    if settings.locked or C.InCombat() then return end
+    self:StartMoving()
+  end)
   frame:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
+    if C.InCombat() then return end
     local p, _, _, x, y = self:GetPoint()
     db.point = { p, x, y }
   end)
@@ -334,6 +365,7 @@ local function onEvent(event, arg1)
     if C.InCombat() then pendingBags = true else FT.ApplyBagDiff() end
   elseif event == "PLAYER_REGEN_ENABLED" then
     if pendingBags then pendingBags = false; FT.ApplyBagDiff() end
+    if pendingPlace then FT.Place() end
   elseif event == "LOOT_OPENED" then lootOpen = true
   elseif event == "LOOT_CLOSED" then lootOpen = false
   elseif event == "PLAYER_MONEY" then
@@ -442,7 +474,10 @@ SlashCmdList.KENNYGOLDPERSPOT = function(msg)
     Core.Print("Rates are estimates at the saved session valuation; coin is directly looted money.")
   elseif cmd == "debug" then Core.PrintDebug()
   elseif cmd == "lock" then settings.locked = not settings.locked; Core.Print(settings.locked and "frame locked." or "frame unlocked.")
-  elseif cmd == "resetpos" then db.point = nil; FT.Place(); Core.Print("frame moved back to its default spot.")
+  elseif cmd == "resetpos" then
+    db.point = nil
+    FT.Place()
+    Core.Print(C.InCombat() and "frame will move back after combat." or "frame moved back to its default spot.")
   elseif cmd == "value" and (rest == "ah" or rest == "vendor") then settings.valuation = rest; Core.Print("valuing items at " .. rest .. " price."); FT.Refresh()
   elseif cmd == "history" then
     local all = {}
@@ -451,7 +486,8 @@ SlashCmdList.KENNYGOLDPERSPOT = function(msg)
     if #all == 0 then Core.Print("no saved sessions.") return end
     for i = 1, math.min(10, #all) do
       local e = all[i]
-      Core.Print(("%s  %s  %d min  %.1fg/hr"):format(date("%m-%d %H:%M", e.h.start), e.name, math.floor(e.h.dur / 60), e.h.copper * 3600 / e.h.dur / 10000))
+      local mark = FT.LowSample(e.h.dur) and " (low sample)" or ""
+      Core.Print(("%s  %s  %d min  %.1fg/hr%s"):format(date("%m-%d %H:%M", e.h.start), e.name, math.floor(e.h.dur / 60), e.h.copper * 3600 / e.h.dur / 10000, mark))
     end
   elseif cmd == "report" then Core.ShowReport(FT.StateLines())
   elseif cmd == "reset" and rest == "confirm" then db.spots = {}; Core.Print("history cleared.")

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.3
+- Sessions under 5 minutes still show gold/hour, marked as a low sample, and are not ranked as a best.
+- PriceLog faction prices are read when PriceLog is installed; a missing or failing PriceLog falls back to the shared scan cache or vendor prices.
+- The frame is not dragged or repositioned during combat. Loot tracking still waits until combat ends.
+- Saved sessions, settings and frame position from earlier versions load unchanged.
+
 ## 0.4.2
 - KennyShared 2.0.1: settings load safely after going back to an older version of the addon; saved data from a newer version no longer causes a Lua error on login.
 
@@ -44,7 +50,7 @@
 - Tests now fail CI on any luacheck warning, and the API check also covers LibDataBroker calls.
 
 ## 0.1.0 (first public release)
-- Added the CurseForge and Wago project IDs to the TOC for automatic packaging, and an icon for the AddOns list (`media/icon.tga`).
-- **Renamed from FarmTracker** (GitHub pre-release FarmTracker-v0.1.0 in masterred92/wow-forever-addons) so the name is unique on CurseForge, Wago and GitHub. The folder, TOC title, slash commands (`/goldspot`, `/kspot`), SavedVariables (`KennyGoldPerSpotDB`) and frame names all changed. Sessions saved by FarmTracker 0.1.0 are not carried over, because the folder rename gives a new SavedVariables file and that build was never released on CurseForge.
+- Added the CurseForge project ID to the TOC for automatic packaging, and an icon for the AddOns list (`media/icon.tga`).
+- **Renamed from FarmTracker** (GitHub pre-release FarmTracker-v0.1.0 in masterred92/wow-forever-addons) so the name is unique on CurseForge and GitHub. The folder, TOC title, slash commands (`/goldspot`, `/kspot`), SavedVariables (`KennyGoldPerSpotDB`) and frame names all changed. Sessions saved by FarmTracker 0.1.0 are not carried over, because the folder rename gives a new SavedVariables file and that build was never released on CurseForge.
 - Session gold/hour, top items, history per spot, and a "this spot vs your best" verdict. Movable, lockable frame.
 - Game version: WoW: Forever 1.60.1 (Interface 16001).
