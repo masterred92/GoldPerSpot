@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.4
+- Supports WoW: Forever 1.60.1 and 1.60.2.
+
 ## 0.4.3
 - Sessions under 5 minutes still show gold/hour, marked as a low sample, and are not ranked as a best.
 - PriceLog faction prices are read when PriceLog is installed; a missing or failing PriceLog falls back to the shared scan cache or vendor prices.

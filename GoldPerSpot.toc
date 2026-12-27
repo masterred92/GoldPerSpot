@@ -1,8 +1,8 @@
-## Interface: 16001
+## Interface: 16001, 16002
 ## Title: GoldPerSpot
 ## Notes: Gold/hour for farming sessions from looted mats and coin, valued at your own AH scan prices (or vendor).
 ## Author: Kenny
-## Version: 0.4.3
+## Version: 0.4.4
 ## SavedVariables: KennyGoldPerSpotDB
 ## SavedVariablesPerCharacter: KennyGoldPerSpotSession
 ## OptionalDeps: PriceLog, MatTooltip, LibDataBroker-1.1
